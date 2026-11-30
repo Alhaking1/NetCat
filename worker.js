@@ -19,7 +19,6 @@ export default {
       ? 'https://api-m.paypal.com'
       : 'https://api-m.sandbox.paypal.com';
 
-    // الأسعار ثابتة في الخادم — لا تُقبل من العميل
     const PRICES = {
       basic: '4.99',
       pro: '9.99',
@@ -27,7 +26,6 @@ export default {
 
     async function getAccessToken() {
       const credentials = env.PAYPAL_CLIENT_ID + ':' + env.PAYPAL_SECRET;
-      // تصحيح btoa: تحويل آمن للأحرف غير اللاتينية
       const auth = btoa(
         new TextEncoder().encode(credentials)
           .reduce((s, b) => s + String.fromCharCode(b), '')
@@ -70,7 +68,6 @@ export default {
     }
 
     try {
-      // ---------- إنشاء طلب ----------
       if (url.pathname === '/create-order' && request.method === 'POST') {
         const parsed = await parseJson(request);
         if (!parsed.ok) {
@@ -118,7 +115,6 @@ export default {
         return jsonResponse({ id: order.id, status: order.status });
       }
 
-      // ---------- تأكيد الدفع ----------
       if (url.pathname === '/capture-order' && request.method === 'POST') {
         const parsed = await parseJson(request);
         if (!parsed.ok) {
@@ -132,7 +128,6 @@ export default {
 
         const token = await getAccessToken();
 
-        // التحقق من حالة الطلب قبل الالتقاط
         const checkRes = await fetch(base + '/v2/checkout/orders/' + encodeURIComponent(orderId), {
           method: 'GET',
           headers: {
@@ -170,7 +165,6 @@ export default {
           return jsonResponse({ error: 'Failed to capture PayPal order' }, 400);
         }
 
-        // التحقق من نجاح الدفع على مستوى الالتقاط الفعلي
         const captureStatus =
           capture?.purchase_units?.[0]?.payments?.captures?.[0]?.status;
         const paid = captureStatus === 'COMPLETED';
@@ -183,11 +177,9 @@ export default {
         });
       }
 
-      // ---------- فحص الجاهزية ----------
       return jsonResponse({ status: 'PayPal Worker Ready' });
 
     } catch (err) {
-      // لا نكشف تفاصيل الخطأ الداخلية للعميل
       console.error('PayPal Worker error:', err);
       return jsonResponse({ error: 'Internal server error' }, 500);
     }
