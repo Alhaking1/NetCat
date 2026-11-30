@@ -24,7 +24,7 @@ export default {
       pro: '9.99',
     };
 
-    async function getAccessToken() {
+    async function getAccessToken(env) {
       const credentials = env.PAYPAL_CLIENT_ID + ':' + env.PAYPAL_SECRET;
       const auth = btoa(
         new TextEncoder().encode(credentials)
@@ -67,6 +67,32 @@ export default {
       }
     }
 
+    // توقيع ترخيص Ed25519 باستخدام المفتاح الخاص (base64 raw 32 bytes)
+    async function signLicensePayload(payload, privateKeyB64) {
+      const enc = new TextEncoder();
+      const payloadBytes = enc.encode(JSON.stringify(payload));
+
+      const rawKey = Uint8Array.from(atob(privateKeyB64), (c) => c.charCodeAt(0));
+      if (rawKey.length !== 32) {
+        throw new Error('LICENSE_PRIVATE_KEY must be 32 raw bytes (base64)');
+      }
+
+      const key = await crypto.subtle.importKey(
+        'raw',
+        rawKey,
+        { name: 'Ed25519' },
+        false,
+        ['sign']
+      );
+
+      const signature = await crypto.subtle.sign('Ed25519', key, payloadBytes);
+
+      return {
+        payload,
+        signature: btoa(String.fromCharCode(...new Uint8Array(signature))),
+      };
+    }
+
     try {
       if (url.pathname === '/create-order' && request.method === 'POST') {
         const parsed = await parseJson(request);
@@ -74,8 +100,8 @@ export default {
           return jsonResponse({ error: parsed.error }, 415);
         }
 
-        const body = parsed.data || {};
-        const planId = body.planId;
+        const body = parsed.data ?? {};
+        const planId = typeof body.planId === 'string' ? body.planId.trim() : '';
         const amount = PRICES[planId];
 
         if (!amount) {
@@ -87,23 +113,25 @@ export default {
           return jsonResponse({ error: 'Unsupported currency' }, 400);
         }
 
-        const token = await getAccessToken();
+        const token = await getAccessToken(env);
 
-        const res = await fetch(base + '/v2/checkout/orders', {
+        const res = await fetch(`${base}/v2/checkout/orders`, {
           method: 'POST',
           headers: {
-            'Authorization': 'Bearer ' + token,
+            'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
             'PayPal-Request-Id': crypto.randomUUID(),
           },
           body: JSON.stringify({
             intent: 'CAPTURE',
-            purchase_units: [{
-              amount: {
-                currency_code: currency,
-                value: String(amount),
+            purchase_units: [
+              {
+                amount: {
+                  currency_code: currency,
+                  value: amount,
+                },
               },
-            }],
+            ],
           }),
         });
 
@@ -112,7 +140,15 @@ export default {
           return jsonResponse({ error: 'Failed to create PayPal order' }, 400);
         }
 
-        return jsonResponse({ id: order.id, status: order.status });
+        const approveUrl = Array.isArray(order.links)
+          ? order.links.find((l) => l.rel === 'approve')?.href ?? null
+          : null;
+
+        return jsonResponse({
+          id: order.id,
+          status: order.status,
+          approveUrl,
+        });
       }
 
       if (url.pathname === '/capture-order' && request.method === 'POST') {
@@ -121,20 +157,29 @@ export default {
           return jsonResponse({ error: parsed.error }, 415);
         }
 
-        const { orderId } = parsed.data || {};
-        if (!orderId || typeof orderId !== 'string') {
+        const data = parsed.data ?? {};
+        const orderId = typeof data.orderId === 'string' ? data.orderId.trim() : '';
+        const deviceId = typeof data.deviceId === 'string' ? data.deviceId.trim() : '';
+        const planId = typeof data.planId === 'string' && data.planId.trim()
+          ? data.planId.trim()
+          : 'pro';
+
+        if (!orderId) {
           return jsonResponse({ error: 'orderId is required' }, 400);
         }
 
-        const token = await getAccessToken();
+        const token = await getAccessToken(env);
 
-        const checkRes = await fetch(base + '/v2/checkout/orders/' + encodeURIComponent(orderId), {
-          method: 'GET',
-          headers: {
-            'Authorization': 'Bearer ' + token,
-            'Content-Type': 'application/json',
-          },
-        });
+        const checkRes = await fetch(
+          `${base}/v2/checkout/orders/${encodeURIComponent(orderId)}`,
+          {
+            method: 'GET',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+          }
+        );
 
         const orderInfo = await checkRes.json().catch(() => ({}));
         if (!checkRes.ok) {
@@ -149,11 +194,11 @@ export default {
         }
 
         const res = await fetch(
-          base + '/v2/checkout/orders/' + encodeURIComponent(orderId) + '/capture',
+          `${base}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`,
           {
             method: 'POST',
             headers: {
-              'Authorization': 'Bearer ' + token,
+              'Authorization': `Bearer ${token}`,
               'Content-Type': 'application/json',
               'PayPal-Request-Id': crypto.randomUUID(),
             },
@@ -166,14 +211,29 @@ export default {
         }
 
         const captureStatus =
-          capture?.purchase_units?.[0]?.payments?.captures?.[0]?.status;
+          capture?.purchase_units?.[0]?.payments?.captures?.[0]?.status ?? null;
         const paid = captureStatus === 'COMPLETED';
+
+        let license = null;
+        if (paid && deviceId && env.LICENSE_PRIVATE_KEY) {
+          license = await signLicensePayload(
+            {
+              app: 'netcat',
+              orderId: capture.id ?? orderId,
+              deviceId,
+              planId,
+              issuedAt: new Date().toISOString(),
+            },
+            env.LICENSE_PRIVATE_KEY
+          );
+        }
 
         return jsonResponse({
           paid,
-          status: capture.status,
-          captureStatus: captureStatus || null,
-          orderId: capture.id,
+          status: capture.status ?? null,
+          captureStatus,
+          orderId: capture.id ?? orderId,
+          license,
         });
       }
 
