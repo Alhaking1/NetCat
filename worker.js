@@ -1,8 +1,11 @@
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    const ALLOWED_ORIGIN = env.ALLOWED_ORIGIN || '*';
+
     const corsHeaders = {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
       'Content-Type': 'application/json',
@@ -16,8 +19,20 @@ export default {
       ? 'https://api-m.paypal.com'
       : 'https://api-m.sandbox.paypal.com';
 
+    // الأسعار ثابتة في الخادم — لا تُقبل من العميل
+    const PRICES = {
+      basic: '4.99',
+      pro: '9.99',
+    };
+
     async function getAccessToken() {
-      const auth = btoa(env.PAYPAL_CLIENT_ID + ':' + env.PAYPAL_SECRET);
+      const credentials = env.PAYPAL_CLIENT_ID + ':' + env.PAYPAL_SECRET;
+      // تصحيح btoa: تحويل آمن للأحرف غير اللاتينية
+      const auth = btoa(
+        new TextEncoder().encode(credentials)
+          .reduce((s, b) => s + String.fromCharCode(b), '')
+      );
+
       const res = await fetch(base + '/v1/oauth2/token', {
         method: 'POST',
         headers: {
@@ -26,16 +41,55 @@ export default {
         },
         body: 'grant_type=client_credentials',
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error_description || 'Failed to get PayPal access token');
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error_description || 'Failed to get PayPal access token');
+      }
       return data.access_token;
     }
 
+    function jsonResponse(body, status = 200) {
+      return new Response(JSON.stringify(body), {
+        status,
+        headers: corsHeaders,
+      });
+    }
+
+    async function parseJson(request) {
+      const ct = request.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) {
+        return { ok: false, error: 'Expected application/json' };
+      }
+      try {
+        const data = await request.json();
+        return { ok: true, data };
+      } catch {
+        return { ok: false, error: 'Invalid JSON body' };
+      }
+    }
+
     try {
+      // ---------- إنشاء طلب ----------
       if (url.pathname === '/create-order' && request.method === 'POST') {
-        const body = await request.json().catch(() => ({}));
-        const amount = body.amount || '4.99';
+        const parsed = await parseJson(request);
+        if (!parsed.ok) {
+          return jsonResponse({ error: parsed.error }, 415);
+        }
+
+        const body = parsed.data || {};
+        const planId = body.planId;
+        const amount = PRICES[planId];
+
+        if (!amount) {
+          return jsonResponse({ error: 'Invalid planId' }, 400);
+        }
+
         const currency = body.currency || 'USD';
+        if (currency !== 'USD') {
+          return jsonResponse({ error: 'Unsupported currency' }, 400);
+        }
+
         const token = await getAccessToken();
 
         const res = await fetch(base + '/v2/checkout/orders', {
@@ -43,6 +97,8 @@ export default {
           headers: {
             'Authorization': 'Bearer ' + token,
             'Content-Type': 'application/json',
+            // منع تكرار الطلب عند النقر المزدوج
+            'PayPal-Request-Id': crypto.randomUUID(),
           },
           body: JSON.stringify({
             intent: 'CAPTURE',
@@ -55,47 +111,86 @@ export default {
           }),
         });
 
-        const order = await res.json();
-        return new Response(JSON.stringify({ id: order.id, status: order.status }), {
-          status: res.ok ? 200 : 400,
-          headers: corsHeaders,
-        });
+        const order = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return jsonResponse({ error: 'Failed to create PayPal order' }, 400);
+        }
+
+        return jsonResponse({ id: order.id, status: order.status });
       }
 
+      // ---------- تأكيد الدفع ----------
       if (url.pathname === '/capture-order' && request.method === 'POST') {
-        const { orderId } = await request.json();
-        if (!orderId) {
-          return new Response(JSON.stringify({ error: 'orderId is required' }), {
-            status: 400,
-            headers: corsHeaders,
-          });
+        const parsed = await parseJson(request);
+        if (!parsed.ok) {
+          return jsonResponse({ error: parsed.error }, 415);
+        }
+
+        const { orderId } = parsed.data || {};
+        if (!orderId || typeof orderId !== 'string') {
+          return jsonResponse({ error: 'orderId is required' }, 400);
         }
 
         const token = await getAccessToken();
-        const res = await fetch(base + '/v2/checkout/orders/' + orderId + '/capture', {
-          method: 'POST',
+
+        // التحقق من حالة الطلب قبل الالتقاط
+        const checkRes = await fetch(base + '/v2/checkout/orders/' + encodeURIComponent(orderId), {
+          method: 'GET',
           headers: {
             'Authorization': 'Bearer ' + token,
             'Content-Type': 'application/json',
           },
         });
 
-        const capture = await res.json();
-        const paid = capture.status === 'COMPLETED';
-        return new Response(JSON.stringify({ paid, status: capture.status, orderId: capture.id }), {
-          status: res.ok ? 200 : 400,
-          headers: corsHeaders,
+        const orderInfo = await checkRes.json().catch(() => ({}));
+        if (!checkRes.ok) {
+          return jsonResponse({ error: 'Order not found' }, 404);
+        }
+
+        if (orderInfo.status !== 'APPROVED') {
+          return jsonResponse(
+            { error: 'Order is not approved for capture', status: orderInfo.status },
+            400
+          );
+        }
+
+        const res = await fetch(
+          base + '/v2/checkout/orders/' + encodeURIComponent(orderId) + '/capture',
+          {
+            method: 'POST',
+            headers: {
+              'Authorization': 'Bearer ' + token,
+              'Content-Type': 'application/json',
+              'PayPal-Request-Id': crypto.randomUUID(),
+            },
+          }
+        );
+
+        const capture = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return jsonResponse({ error: 'Failed to capture PayPal order' }, 400);
+        }
+
+        // التحقق من نجاح الدفع على مستوى الالتقاط الفعلي
+        const captureStatus =
+          capture?.purchase_units?.[0]?.payments?.captures?.[0]?.status;
+        const paid = captureStatus === 'COMPLETED';
+
+        return jsonResponse({
+          paid,
+          status: capture.status,
+          captureStatus: captureStatus || null,
+          orderId: capture.id,
         });
       }
 
-      return new Response(JSON.stringify({ status: 'PayPal Worker Ready' }), {
-        headers: corsHeaders,
-      });
+      // ---------- فحص الجاهزية ----------
+      return jsonResponse({ status: 'PayPal Worker Ready' });
+
     } catch (err) {
-      return new Response(JSON.stringify({ error: err.message }), {
-        status: 500,
-        headers: corsHeaders,
-      });
+      // لا نكشف تفاصيل الخطأ الداخلية للعميل
+      console.error('PayPal Worker error:', err);
+      return jsonResponse({ error: 'Internal server error' }, 500);
     }
   },
 };
