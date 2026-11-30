@@ -32,7 +32,6 @@ export default {
     }
 
     try {
-      // 1. إنشاء طلب دفع جديد
       if (url.pathname === '/create-order' && request.method === 'POST') {
         const body = await request.json().catch(() => ({}));
         const amount = body.amount || '4.99';
@@ -63,7 +62,6 @@ export default {
         });
       }
 
-      // 2. تحصيل الدفع بعد موافقة العميل
       if (url.pathname === '/capture-order' && request.method === 'POST') {
         const { orderId } = await request.json();
         if (!orderId) {
