@@ -6,7 +6,7 @@ export default {
 
     const corsHeaders = {
       'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
       'Content-Type': 'application/json',
     };
@@ -67,19 +67,30 @@ export default {
       }
     }
 
-    // توقيع ترخيص Ed25519 باستخدام المفتاح الخاص (base64 raw 32 bytes)
+    function rawEd25519SeedToPkcs8(seed32) {
+      if (seed32.length !== 32) {
+        throw new Error('LICENSE_PRIVATE_KEY must be 32 raw bytes (base64)');
+      }
+      const prefix = new Uint8Array([
+        0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06,
+        0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
+      ]);
+      const pkcs8 = new Uint8Array(prefix.length + seed32.length);
+      pkcs8.set(prefix, 0);
+      pkcs8.set(seed32, prefix.length);
+      return pkcs8;
+    }
+
     async function signLicensePayload(payload, privateKeyB64) {
       const enc = new TextEncoder();
       const payloadBytes = enc.encode(JSON.stringify(payload));
 
-      const rawKey = Uint8Array.from(atob(privateKeyB64), (c) => c.charCodeAt(0));
-      if (rawKey.length !== 32) {
-        throw new Error('LICENSE_PRIVATE_KEY must be 32 raw bytes (base64)');
-      }
+      const rawKey = Uint8Array.from(atob(privateKeyB64.trim()), (c) => c.charCodeAt(0));
+      const pkcs8Bytes = rawEd25519SeedToPkcs8(rawKey);
 
       const key = await crypto.subtle.importKey(
-        'raw',
-        rawKey,
+        'pkcs8',
+        pkcs8Bytes,
         { name: 'Ed25519' },
         false,
         ['sign']
