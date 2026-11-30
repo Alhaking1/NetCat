@@ -97,7 +97,6 @@ export default {
           headers: {
             'Authorization': 'Bearer ' + token,
             'Content-Type': 'application/json',
-            // منع تكرار الطلب عند النقر المزدوج
             'PayPal-Request-Id': crypto.randomUUID(),
           },
           body: JSON.stringify({
