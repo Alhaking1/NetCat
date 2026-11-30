@@ -17,11 +17,11 @@ export default {
       : 'https://api-m.sandbox.paypal.com';
 
     async function getAccessToken() {
-      const auth = btoa(${env.PAYPAL_CLIENT_ID}:${env.PAYPAL_SECRET});
-      const res = await fetch(${base}/v1/oauth2/token, {
+      const auth = btoa(env.PAYPAL_CLIENT_ID + ':' + env.PAYPAL_SECRET);
+      const res = await fetch(base + '/v1/oauth2/token', {
         method: 'POST',
         headers: {
-          'Authorization': Basic ${auth},
+          'Authorization': 'Basic ' + auth,
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: 'grant_type=client_credentials',
@@ -38,10 +38,10 @@ export default {
         const currency = body.currency || 'USD';
         const token = await getAccessToken();
 
-        const res = await fetch(${base}/v2/checkout/orders, {
+        const res = await fetch(base + '/v2/checkout/orders', {
           method: 'POST',
           headers: {
-            'Authorization': Bearer ${token},
+            'Authorization': 'Bearer ' + token,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -72,10 +72,10 @@ export default {
         }
 
         const token = await getAccessToken();
-        const res = await fetch(${base}/v2/checkout/orders/${orderId}/capture, {
+        const res = await fetch(base + '/v2/checkout/orders/' + orderId + '/capture', {
           method: 'POST',
           headers: {
-            'Authorization': Bearer ${token},
+            'Authorization': 'Bearer ' + token,
             'Content-Type': 'application/json',
           },
         });
