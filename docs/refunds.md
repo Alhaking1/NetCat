@@ -23,7 +23,7 @@
 
 ## 3. كيفية الطلب
 
-1. افتح صفحة الدعم: https://github.com/Alhaking1/NetCat/issues
+1. افتح صفحة الدعم: https://github.com/Alhaking1/NetCat/issues أو تواصل عبر البريد الإلكتروني `mjyblwan0@gmail.com` أو واتساب `967781238648`.
 2. أرسل معرّف طلب PayPal واسم الحزمة `com.netguard.lite` ووصفاً موجزاً للمشكلة.
 3. قد نطلب معلومات إضافية للتحقق من الشراء.
 
@@ -72,7 +72,7 @@ Refunds are not available if:
 
 ## 3. How to request
 
-1. Open the support page: https://github.com/Alhaking1/NetCat/issues
+1. Open the support page: https://github.com/Alhaking1/NetCat/issues or contact `mjyblwan0@gmail.com` / WhatsApp `967781238648`.
 2. Include your PayPal order ID, the package name `com.netguard.lite`, and a short description of the issue.
 3. We may ask for additional information to verify the purchase.
 
