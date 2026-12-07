@@ -57,6 +57,8 @@ NetCut جدار حماية محلي يعمل على جهازك. هو **ليس** 
 
 ## 12. التواصل
 
+- البريد الإلكتروني: mjyblwan0@gmail.com
+- واتساب: https://wa.me/967781238648
 - الدعم: https://github.com/Alhaking1/NetCat/issues
 - المشروع: https://github.com/Alhaking1/NetCat
 
@@ -121,5 +123,7 @@ These terms are governed by the laws applicable in the provider's country, witho
 
 ## 12. Contact
 
+- Email: mjyblwan0@gmail.com
+- WhatsApp: https://wa.me/967781238648
 - Support: https://github.com/Alhaking1/NetCat/issues
 - Project: https://github.com/Alhaking1/NetCat
