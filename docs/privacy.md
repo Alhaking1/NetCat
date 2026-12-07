@@ -65,6 +65,8 @@ NetCut تطبيق جدار حماية محلي لنظام أندرويد. يعم
 
 ## 12. التواصل
 
+- البريد الإلكتروني: mjyblwan0@gmail.com
+- واتساب: https://wa.me/967781238648
 - صفحة الدعم: https://github.com/Alhaking1/NetCat/issues
 - المشروع: https://github.com/Alhaking1/NetCat
 
@@ -137,5 +139,7 @@ We may update this policy and will publish the new date here. Continued use afte
 
 ## 12. Contact
 
+- Email: mjyblwan0@gmail.com
+- WhatsApp: https://wa.me/967781238648
 - Support: https://github.com/Alhaking1/NetCat/issues
 - Project: https://github.com/Alhaking1/NetCat
