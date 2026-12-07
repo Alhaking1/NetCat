@@ -29,7 +29,7 @@
 
 ## 5. الاسترداد
 
-تخضع عمليات الاسترداد لسياسة الاسترداد المنشورة في صفحة السياسات. راجعها قبل الشراء.
+تخضع عمليات الاسترداد لسياسة الاسترداد المنشورة هنا: https://github.com/Alhaking1/NetCat/blob/main/docs/refunds.md. راجعها قبل الشراء.
 
 ## 6. طبيعة الخدمة
 
@@ -93,7 +93,7 @@ We grant you a personal, non-exclusive, non-transferable license to use NetCut o
 
 ## 5. Refunds
 
-Refunds are governed by the refund policy published on our policies page. Please review it before purchasing.
+Refunds are governed by the refund policy published at https://github.com/Alhaking1/NetCat/blob/main/docs/refunds.md. Please review it before purchasing.
 
 ## 6. Nature of the service
 
