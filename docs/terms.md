@@ -88,8 +88,8 @@ We grant you a personal, non-exclusive, non-transferable license to use NetCut o
 
 ## 4. Prices and payment
 
-- Yearly plan: **USD 4.99** for one year.
-- Lifetime plan: **USD 9.99**, valid for as long as the app remains usable on the device.
+- Yearly plan: **USD 2** for one year.
+- Lifetime plan: **USD 4**, valid for as long as the app remains usable on the device.
 - Payments are processed by PayPal. Taxes or conversion fees may apply depending on your country.
 - The license is bound to the device ID; changing devices may require a new activation.
 
